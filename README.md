@@ -1,8 +1,8 @@
 # REDWALL COURIER — Canyon River Courier & Wildfire Scoop Plane
 
-[![make.fun](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun)
-[![rank](https://make.fun/badge/best-flight-game-20261220-1200/feriyansyahlubis/flight-game-20261220/rank.svg)](https://make.fun)
-[![reward](https://make.fun/badge/best-flight-game-20261220-1200/feriyansyahlubis/flight-game-20261220/reward.svg)](https://make.fun)
+[![make.fun · best-flight-game-20261220-1200](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261220-1200/feriyansyahlubis/flight-game-20261220/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
+[![reward](https://make.fun/badge/best-flight-game-20261220-1200/feriyansyahlubis/flight-game-20261220/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 
 Golden hour over a red-rock canyon. You fly the mail and the water: thread
 gold rings between strata walls, skim the teal river to scoop a full tank,
