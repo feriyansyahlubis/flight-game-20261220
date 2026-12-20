@@ -48,19 +48,19 @@ function land(label, x)            { return { kind: 'land',    label, x, altFt: 
 
 export const SORTIES = [
   sortie('First Light Mail', 'calm', 420, 'Carry the dawn mailbag through the gate rings and set her down soft.',
-    [ring('Mail gate ring', 0, 650), ring('Sister spire ring', -70, 820), land('Land at Coyote Strip', 40)]),
+    [ring('Mail gate ring', 0, 600), ring('Sister spire ring', -70, 780), land('Land at Coyote Strip', 40)]),
   sortie('River Lesson', 'calm', 520, 'Skim the teal river, fill the tank, douse the campfire before it spreads.',
     [scoop('Scoop a full tank'), drop('Douse the campfire', 90), land('Land at Coyote Strip', 40)]),
   sortie('Crosswind Post', 'cross', 640, 'The wall wind is up. Deliver to the cliff camp and crab her home.',
     [ring('Wind gate ring', 60, 900), deliver('Drop mail at cliff camp', -110), land('Crosswind landing', 40)]),
   sortie('Ember Watch', 'thermal', 720, 'Ride the thermals, photograph the burn scar, then knock down the flare-up.',
-    [photo('Photograph the burn scar', 120, 1100), scoop('Scoop on the bend'), drop('Douse the flare-up', -80), land('Land at Heron Strip', -50)]),
+    [photo('Photograph the burn scar', 120, 1000), scoop('Scoop on the bend'), drop('Douse the flare-up', -80), land('Land at Heron Strip', -50)]),
   sortie('Dust Devil Alley', 'devil', 840, 'Dust columns are spinning off the floor. Thread them, deliver, land.',
-    [ring('Devil gate ring', -40, 750), ring('High gate ring', 80, 1150), deliver('Supply drop: survey crew', 100), land('Land at Heron Strip', -50)]),
+    [ring('Devil gate ring', -40, 750), ring('High gate ring', 80, 1050), deliver('Supply drop: survey crew', 100), land('Land at Heron Strip', -50)]),
   sortie('Two Fires', 'cross', 980, 'Two brush fires, one tank at a time. Scoop, drop, scoop, drop.',
     [scoop('Scoop a full tank'), drop('Douse the north fire', 110), scoop('Scoop again'), drop('Douse the south fire', -110), land('Land at Coyote Strip', 40)]),
   sortie('Thermal Highway', 'thermal', 1050, 'Climb the sun wall on rising air alone, then dive the mail home.',
-    [ring('Thermal gate ring', 130, 1500), photo('Photograph the arch', -130, 1300), deliver('Mail drop: rim station', 0), land('Land at Rim Strip', 0)]),
+    [ring('Thermal gate ring', 130, 1150), photo('Photograph the arch', -130, 1150), deliver('Mail drop: rim station', 0), land('Land at Rim Strip', 0)]),
   sortie('Smoke on the Water', 'smoke', 1200, 'Smoke is rolling down-canyon. Work the fire line before the strip closes.',
     [scoop('Scoop under the smoke'), drop('Hit the fire line', 70), ring('Smoke gate ring', 0, 950), land('Land before closure', 40)]),
   sortie('Nightfall Relay', 'cross', 1300, 'Last light relay: three rings in the gloaming, one careful landing.',
@@ -70,11 +70,11 @@ export const SORTIES = [
   sortie('Crown of Fire', 'smoke', 1650, 'The crown fire is crowning. Two heavy drops or the rim station burns.',
     [scoop('Scoop a heavy load'), drop('Crown drop one', -100), scoop('Scoop again'), drop('Crown drop two', 100), land('Land at Rim Strip', 0)]),
   sortie('Storm Runner', 'devil', 1800, 'A dust storm is chasing you home. Outrun it through the gates.',
-    [ring('Storm gate one', 70, 900), ring('Storm gate two', -70, 1200), deliver('Emergency drop: clinic', 0), land('Storm landing', 40)]),
+    [ring('Storm gate one', 70, 900), ring('Storm gate two', -70, 1100), deliver('Emergency drop: clinic', 0), land('Storm landing', 40)]),
   sortie('The Whole River', 'thermal', 2100, 'Every skill at once: rings, thermals, scoop, drop, photo, land.',
-    [ring('River gate ring', 0, 850), scoop('Scoop mid-river'), drop('Douse the island fire', -40), photo('Photograph the falls', 130, 1000), land('Land at Heron Strip', -50)]),
+    [ring('River gate ring', 0, 850), scoop('Scoop mid-river'), drop('Douse the island fire', -40), photo('Photograph the falls', 130, 760), land('Land at Heron Strip', -50)]),
   sortie('Redwall Crown', 'smoke', 2600, 'The final contract. Save the town strip, then land through the smoke.',
-    [scoop('Final scoop'), drop('Save the town edge', 80), ring('Crown gate ring', 0, 1100), deliver('Final mail drop', -80), land('Land at Redwall Strip', 0)]),
+    [scoop('Final scoop'), drop('Save the town edge', 80), ring('Crown gate ring', 0, 800), deliver('Final mail drop', -80), land('Land at Redwall Strip', 0)]),
 ];
 
 // ---- Refits: 36 purchasable upgrades, each with a numeric effect ----------

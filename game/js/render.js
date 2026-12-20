@@ -58,12 +58,12 @@ function roundRect(ctx, x, y, w, h, r) {
 // ---------------------------------------------------------------- sky & sun
 function drawSky(ctx, G) {
   const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H * 0.62);
-  sky.addColorStop(0, '#2e4a7a'); sky.addColorStop(0.38, '#7a6aa8');
+  sky.addColorStop(0, '#22355e'); sky.addColorStop(0.38, '#6a5a9e');
   sky.addColorStop(0.66, '#e8835a'); sky.addColorStop(0.88, '#ffb347');
   sky.addColorStop(1, '#ffd98a');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   // Low golden sun, right of the canyon mouth, with a big soft glow.
-  const sunX = VIEW_W * 0.665 - G.plane.bank * 60, sunY = VIEW_H * 0.34 + G.plane.pitch * 60;
+  const sunX = VIEW_W * 0.285 - G.plane.bank * 60, sunY = VIEW_H * 0.295 + G.plane.pitch * 60;
   const glow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 430);
   glow.addColorStop(0, 'rgba(255,236,170,0.95)'); glow.addColorStop(0.18, 'rgba(255,190,90,0.55)');
   glow.addColorStop(1, 'rgba(255,150,70,0)');
@@ -106,8 +106,11 @@ function drawFarMesas(ctx, G) {
 }
 
 // ---------------------------------------------- canyon floor, river, walls
-const STRATA = ['#c05a36', '#b95534', '#c6633c', '#b34f31', '#c96a40', '#ad4c30'];
-const FLOOR_TONES = ['#d98a52', '#cf7c46', '#e0965c', '#c97440'];
+// Horizontal rock strata, bottom (dark) to rim (sunlit). Left wall sits in
+// evening shadow, right wall catches the sun — the contrast carries depth.
+const STRATA_LIT = ['#8f3a2c', '#b34a2e', '#c95f36', '#d1703c', '#e08a4c'];
+const STRATA_SHADE = ['#4c2438', '#63303c', '#7a3c3a', '#8f4a38', '#a45a3c'];
+const FLOOR_TONES = ['#e0a05e', '#d89452', '#e8ac68', '#d18a4c'];
 
 function drawCanyon(ctx, G) {
   // Perspective bands from far to near.
@@ -134,24 +137,26 @@ function drawCanyon(ctx, G) {
       ctx.beginPath(); ctx.moveTo(g1.x, g1.y); ctx.lineTo(g2.x, g2.y);
       ctx.strokeStyle = 'rgba(255,230,160,0.75)'; ctx.lineWidth = Math.max(1, g2.scale * 2.4); ctx.stroke();
     }
-    // Strata walls, left (shadowed) and right (sunlit).
+    // Strata walls: stacked horizontal rock layers, left shadowed, right sunlit.
     for (const side of [-1, 1]) {
       const xIn = side * 248, xOut = side * 460;
-      const b1 = project(G, xIn, 0, zFar), b2 = project(G, xIn, 0, zNear);
-      const t2 = project(G, xOut, terrainHeightFt(xOut, zNear), zNear);
-      const t1 = project(G, xOut, terrainHeightFt(xOut, zFar), zFar);
-      if (b1 && b2 && t1 && t2) {
-        poly(ctx, [b1, b2, t2, t1], STRATA[Math.abs(seg + (side > 0 ? 2 : 0)) % STRATA.length]);
-        if (side < 0) poly(ctx, [b1, b2, t2, t1], 'rgba(70,25,45,0.30)'); // evening shadow side
-        // Strata ledge lines.
-        for (const frac of [0.34, 0.62]) {
-          const l1 = project(G, lerp(xIn, xOut, frac), terrainHeightFt(xOut, zFar) * frac, zFar);
-          const l2 = project(G, lerp(xIn, xOut, frac), terrainHeightFt(xOut, zNear) * frac, zNear);
-          if (l1 && l2) {
-            ctx.beginPath(); ctx.moveTo(l1.x, l1.y); ctx.lineTo(l2.x, l2.y);
-            ctx.strokeStyle = 'rgba(255,205,140,0.35)'; ctx.lineWidth = Math.max(1, l2.scale * 1.6); ctx.stroke();
-          }
-        }
+      const tones = side > 0 ? STRATA_LIT : STRATA_SHADE;
+      const hFar = terrainHeightFt(xOut, zFar), hNear = terrainHeightFt(xOut, zNear);
+      const layers = tones.length;
+      for (let layer = 0; layer < layers; layer++) {
+        const f0 = layer / layers, f1 = (layer + 1) / layers;
+        const q = [
+          project(G, lerp(xIn, xOut, f0), hFar * f0, zFar),
+          project(G, lerp(xIn, xOut, f0), hNear * f0, zNear),
+          project(G, lerp(xIn, xOut, f1), hNear * f1, zNear),
+          project(G, lerp(xIn, xOut, f1), hFar * f1, zFar),
+        ];
+        if (q.some(p => !p)) continue;
+        poly(ctx, q, tones[layer]);
+        // Bright ledge line on each layer boundary + shadow just beneath it.
+        ctx.beginPath(); ctx.moveTo(q[3].x, q[3].y); ctx.lineTo(q[2].x, q[2].y);
+        ctx.strokeStyle = side > 0 ? 'rgba(255,214,150,0.65)' : 'rgba(255,190,140,0.30)';
+        ctx.lineWidth = Math.max(1, q[2].scale * 1.7); ctx.stroke();
       }
     }
   }
@@ -261,6 +266,13 @@ function drawRing(ctx, G, obj, active) {
   }
   ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.94, 0, 0, Math.PI * 2);
   ctx.fillStyle = active ? 'rgba(40,220,210,0.16)' : 'rgba(200,200,200,0.08)'; ctx.fill();
+  if (active) { // cyan halo: the one hue the canyon does not own
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 1.13, r * 1.06, 0, 0, Math.PI * 2);
+    ctx.lineWidth = clamp(r * 0.07, 2, 12); ctx.strokeStyle = 'rgba(46,230,200,0.85)'; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.94, 0, 0, Math.PI * 2);
+  ctx.lineWidth = clamp(r * 0.24, 4, 42); ctx.strokeStyle = 'rgba(34,16,8,0.88)'; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.94, 0, 0, Math.PI * 2);
   ctx.lineWidth = clamp(r * 0.15, 3, 30);
   ctx.strokeStyle = active ? '#ffd24d' : 'rgba(220,220,220,0.65)';
   ctx.shadowColor = active ? '#ffb52a' : 'transparent'; ctx.shadowBlur = active ? 26 : 0;
@@ -279,7 +291,7 @@ function drawRing(ctx, G, obj, active) {
 function drawObjectiveLabel(ctx, p, obj, active) {
   if (!active || p.dz > 3000 || p.dz < -10) return;
   const dist = Math.max(0, Math.round(p.dz));
-  const text = `${obj.label} · ${dist} m`;
+  const text = `▼ ${dist} m`; // banner names the objective; the marker shows range
   ctx.font = `800 ${clamp(15 + p.scale * 5, 16, 30)}px system-ui, sans-serif`;
   const tw = ctx.measureText(text).width;
   const y = p.y - clamp(31 * p.scale, 10, 300) - 26;
@@ -296,18 +308,18 @@ function drawFire(ctx, G, obj, active) {
   if (!p || p.dz > 4200) return;
   const u = clamp(p.scale, 0.35, 7);
   // Burn scar + glow.
-  ctx.beginPath(); ctx.ellipse(p.x, p.y, 46 * u, 13 * u, 0, 0, Math.PI * 2);
+  ctx.beginPath(); ctx.ellipse(p.x, p.y, 60 * u, 15 * u, 0, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(30,18,14,0.85)'; ctx.fill();
-  const glow = ctx.createRadialGradient(p.x, p.y - 18 * u, 4, p.x, p.y - 18 * u, 90 * u);
-  glow.addColorStop(0, 'rgba(255,140,40,0.55)'); glow.addColorStop(1, 'rgba(255,90,20,0)');
-  ctx.fillStyle = glow; ctx.fillRect(p.x - 95 * u, p.y - 115 * u, 190 * u, 125 * u);
+  const glow = ctx.createRadialGradient(p.x, p.y - 22 * u, 4, p.x, p.y - 22 * u, 125 * u);
+  glow.addColorStop(0, 'rgba(255,140,40,0.68)'); glow.addColorStop(1, 'rgba(255,90,20,0)');
+  ctx.fillStyle = glow; ctx.fillRect(p.x - 130 * u, p.y - 150 * u, 260 * u, 160 * u);
   // Layered flickering flame tongues.
   const flames = obj.fireHealth ?? 1;
-  for (let i = 0; i < 7; i++) {
-    const fx = p.x + (hash01(i * 19 + Math.floor(obj.z)) - 0.5) * 62 * u;
+  for (let i = 0; i < 9; i++) {
+    const fx = p.x + (hash01(i * 19 + Math.floor(obj.z)) - 0.5) * 88 * u;
     const flick = 0.75 + 0.45 * Math.sin(G.time * 9 + i * 2.4) * Math.cos(G.time * 5.3 + i);
-    const fh = (34 + hash01(i * 7) * 40) * u * flick * flames;
-    const fw = 13 * u;
+    const fh = (50 + hash01(i * 7) * 58) * u * flick * flames;
+    const fw = 16 * u;
     for (const [shrink, color] of [[1, '#e64a12'], [0.68, '#ff7a1e'], [0.4, '#ffc44d'], [0.2, '#fff0b0']]) {
       ctx.beginPath();
       ctx.moveTo(fx - fw * shrink, p.y);
@@ -320,10 +332,10 @@ function drawFire(ctx, G, obj, active) {
   for (let i = 0; i < 6; i++) {
     const t = i / 6, sway = Math.sin(G.time * 0.9 + i * 1.3) * 10 * u + G.front.windKt * t * 3.2 * u;
     ctx.beginPath();
-    ctx.arc(p.x + sway, p.y - (52 + i * 30) * u, (15 + i * 8) * u, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(58,48,52,${0.34 - t * 0.2})`; ctx.fill();
+    ctx.arc(p.x + sway, p.y - (66 + i * 34) * u, (15 + i * 8) * u, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(52,42,48,${0.36 - t * 0.18})`; ctx.fill();
   }
-  drawObjectiveLabel(ctx, { ...p, y: p.y - 120 * u }, obj, active);
+  drawObjectiveLabel(ctx, { ...p, y: p.y - 158 * u }, obj, active);
 }
 
 function drawCamp(ctx, G, obj, active) {
@@ -422,7 +434,8 @@ function drawWeather(ctx, G) {
 
 // ------------------------------------------------------------ drop predictor
 function drawDropPredictor(ctx, G) {
-  if (G.tankL < 40 || G.plane.yFt < 60) return;
+  const obj = G.objectives[G.objIndex];
+  if (!obj || obj.kind !== 'drop' || G.tankL < 40 || G.plane.yFt < 60) return;
   let x = G.plane.x, yFt = G.plane.yFt - 12, z = G.plane.z + 14;
   let vx = G.plane.vx, vy = G.plane.vsFpm / 60, vz = G.plane.speedKt * 0.514;
   ctx.fillStyle = 'rgba(160,240,255,0.95)';
@@ -646,6 +659,21 @@ function drawCockpit(ctx, G) {
   ctx.fillStyle = '#ffb347'; ctx.fillText(`THR ${Math.round(P.throttle * 100)}%`, 800, VIEW_H - 34);
   ctx.fillStyle = '#10161c'; roundRect(ctx, 940, VIEW_H - 52, 180, 24, 8); ctx.fill();
   ctx.fillStyle = '#ffb347'; roundRect(ctx, 943, VIEW_H - 49, 174 * P.throttle, 18, 6); ctx.fill();
+  // Annunciator lights: gear / flaps / stall / low fuel, lit amber or green.
+  const lamps = [
+    ['GEAR', P.gear > 0.5 ? '#2ee66b' : '#ffb347'],
+    ['FLAP', P.flaps ? '#2ee66b' : '#3a4652'],
+    ['STALL', G.stalled ? '#ff3b30' : '#3a4652'],
+    ['FUEL', G.fuelMax && G.fuelL / G.fuelMax < 0.15 ? '#ffb347' : '#3a4652'],
+    ['TANK', G.tankMax && G.tankL / G.tankMax > 0.9 ? '#2ee6c8' : G.tankL > 40 ? '#1ba3ae' : '#3a4652'],
+  ];
+  lamps.forEach(([label, color], i) => {
+    const lx = VIEW_W / 2 - 190 + i * 96, ly = dashY + 6;
+    ctx.fillStyle = '#0d1218'; roundRect(ctx, lx - 40, ly - 17, 80, 34, 8); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = color; ctx.font = '900 17px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(label, lx, ly + 6);
+  });
   // Yoke.
   ctx.save(); ctx.translate(VIEW_W / 2, VIEW_H - 30); ctx.rotate(P.bank * 0.7);
   ctx.strokeStyle = '#0a0e12'; ctx.lineWidth = 17; ctx.lineCap = 'round';
@@ -664,8 +692,9 @@ function hudPanel(ctx, x, y, w, h) {
 function drawMinimap(ctx, G) {
   const mx = VIEW_W - 252, my = 118, mw = 228, mh = 196;
   hudPanel(ctx, mx, my, mw, mh);
-  ctx.fillStyle = '#ffb347'; ctx.font = '800 16px system-ui, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('CANYON MAP', mx + 14, my + 24);
+  ctx.save();
+  ctx.beginPath(); roundRect(ctx, mx + 3, my + 3, mw - 6, mh - 6, 12); ctx.clip();
+  // (title drawn last, on a pill, so strip markers cannot strike through it)
   const zMin = Math.max(0, G.plane.z - 500), zMax = G.plane.z + 3600;
   const mapX = (x) => mx + mw / 2 + x * 0.34;
   const mapY = (z) => my + mh - 16 - ((z - zMin) / Math.max(1, zMax - zMin)) * (mh - 52);
@@ -689,7 +718,12 @@ function drawMinimap(ctx, G) {
   const ax = mapX(G.plane.x), ay = mapY(G.plane.z);
   ctx.save(); ctx.translate(ax, ay); ctx.rotate(G.plane.bank * 0.5);
   poly(ctx, [{ x: 0, y: -11 }, { x: 8, y: 9 }, { x: 0, y: 4 }, { x: -8, y: 9 }], '#ffffff');
-  ctx.restore();
+  ctx.restore(); // aircraft arrow transform
+  ctx.fillStyle = 'rgba(14,18,24,0.88)';
+  roundRect(ctx, mx + 8, my + 7, 122, 26, 8); ctx.fill();
+  ctx.fillStyle = '#ffb347'; ctx.font = '800 16px system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('CANYON MAP', mx + 16, my + 25);
+  ctx.restore(); // minimap clip
 }
 
 function drawHud(ctx, G) {
@@ -771,8 +805,9 @@ function drawHud(ctx, G) {
   const radio = G.radio.slice(-4);
   if (radio.length) {
     const radioBottom = G.view === 'cockpit' ? VIEW_H - 292 : VIEW_H - 18;
-    hudPanel(ctx, 18, radioBottom - radio.length * 27 - 14, 430, radio.length * 27 + 14);
     ctx.font = '700 18px system-ui, sans-serif'; ctx.textAlign = 'left';
+    const radioW = Math.min(600, Math.max(...radio.map(l => ctx.measureText(l).width)) + 34);
+    hudPanel(ctx, 18, radioBottom - radio.length * 27 - 14, radioW, radio.length * 27 + 14);
     radio.forEach((line, i) => {
       ctx.fillStyle = i === radio.length - 1 ? '#c8f4e8' : 'rgba(200,220,225,0.62)';
       ctx.fillText(line, 34, radioBottom - 12 - (radio.length - 1 - i) * 27);
@@ -831,7 +866,7 @@ function drawApproachAid(ctx, G) {
   if (!obj || obj.kind !== 'land' || G.mode !== 'flight') return;
   const dz = obj.z - G.plane.z;
   if (dz > 3000 || dz < -200) return;
-  const idealFt = Math.max(0, dz * 0.052); // ~3° glidepath in ft per metre
+  const idealFt = Math.max(0, dz * 0.24); // 0.24 ft/m ≈ 7.3% — matches descending from objective altitude over the 2.55 km final
   const err = G.plane.yFt - idealFt;
   const p = project(G, obj.x - 34, 6, obj.z - 330);
   if (p) {

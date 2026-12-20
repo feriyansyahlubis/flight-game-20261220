@@ -6,7 +6,7 @@
 // ============================================================================
 import { AIRCRAFT, WEATHER_FRONTS, SORTIES, REFITS, FEATS } from './data.js';
 import { drawScene, riverCenterX, terrainHeightFt, clamp, lerp, VIEW_W, VIEW_H } from './render.js';
-import { ensureAudio, setEngineSound, toggleMute, isMuted, sfx } from './audio.js';
+import { ensureAudio, setEngineSound, setWindSound, toggleMute, isMuted, sfx } from './audio.js';
 
 // ------------------------------------------------------------- campaign totals
 // Title/dossier numbers are counted from the data tables, never typed twice.
@@ -28,6 +28,7 @@ function defaultCareer() {
     credits: 650, unlockedSortie: 0, completed: [], ownedAircraft: ['wren'],
     selectedAircraft: 'wren', ownedRefits: [], feats: [], log: [],
     counters: {}, bestScore: 0, fuelLoadPct: 100,
+    damage: { wing: 0, engine: 0, tail: 0, gear: 0 },
   };
 }
 function loadCareer() {
@@ -55,13 +56,13 @@ const G = {
   front: WEATHER_FRONTS[0], aircraft: AIRCRAFT[0],
   plane: freshPlane(), objectives: [], objIndex: 0, strips: [], courseLength: 6000,
   tankL: 0, tankMax: 600, fuelL: 220, fuelMax: 220, dropRadius: 42,
-  damage: { wing: 0, engine: 0, tail: 0, gear: 0 },
+  damage: { wing: 0, engine: 0, tail: 0, gear: 0, ...(career.damage || {}) },
   particles: [], floaters: [], radio: [], recorder: [], drops: [],
   trauma: 0, flash: 0, flashColor: '255,120,60', hitStop: 0, timeScale: 1,
   score: 0, displayScore: 0, credits: career.credits, view: 'chase',
   scooping: false, stalled: false, stripClosed: false, diverted: false,
   muted: false, sortieTime: 0, objectivesDone: 0, lastGrade: null,
-  closureAnnounced: false, birdTimer: 26, alarmTimer: 0,
+  closureAnnounced: false, birdTimer: 26, alarmTimer: 0, scoopHintTimer: 0,
 };
 function freshPlane() {
   return {
@@ -155,9 +156,10 @@ function effectiveStats() {
 function fuelPlan(sortieIndex) {
   const stats = effectiveStats();
   const sortie = SORTIES[sortieIndex];
-  const routeM = 1500 + sortie.objectives.length * 1180 + 900;
-  const cruiseMin = routeM / (105 * 0.514) / 60;
-  const burnL = Math.round(cruiseMin * 38 + sortie.objectives.filter(o => o.kind === 'scoop').length * 14 + 22);
+  const routeM = layoutSortie(sortieIndex).courseLength + 330 + 350; // start offset + approach
+  const cruiseMin = routeM / (100 * 0.514) / 60;
+  // Measured in flight: ~0.45 L/s at cruise throttle = 27 L/min, +8 L per scoop climb.
+  const burnL = Math.round(cruiseMin * 27 + sortie.objectives.filter(o => o.kind === 'scoop').length * 8 + 10);
   const loadL = Math.round(stats.fuelMax * career.fuelLoadPct / 100);
   const reserveL = loadL - burnL;
   return { routeKm: (routeM / 1000).toFixed(1), burnL, loadL, reserveL, ok: reserveL >= stats.fuelMax * 0.18, tight: reserveL >= 0 };
@@ -166,10 +168,13 @@ function fuelPlan(sortieIndex) {
 // -------------------------------------------------------------- sortie setup
 function layoutSortie(index) {
   const sortie = SORTIES[index];
-  let z = 1550;
-  const objectives = sortie.objectives.map(o => {
+  // First objective 1.7 km out (climb room after takeoff); the landing strip
+  // sits 2.55 km past the previous objective so a gentle final is flyable.
+  let z = 1700;
+  const objectives = sortie.objectives.map((o, i) => {
     const placed = { ...o, z, done: false, missed: false, fireHealth: o.kind === 'drop' ? 1 : undefined };
-    z += o.kind === 'land' ? 1500 : 1180;
+    const next = sortie.objectives[i + 1];
+    z += next && next.kind === 'land' ? 2550 : 1180;
     return placed;
   });
   const landObj = objectives[objectives.length - 1];
@@ -240,7 +245,7 @@ function setupScene(scene) {
     { name: 'Dry Wash Alternate', x: -70, z: 5200, alternate: true },
   ];
   G.courseLength = 4350; G.objIndex = 0;
-  G.plane = { ...freshPlane(), x: -55, yFt: 790, z: 1080, speedKt: 128, throttle: 0.74, gear: 0, airborne: true, heading: 93, bank: 0.10, pitch: 0.06, vsFpm: 240 };
+  G.plane = { ...freshPlane(), x: 6, yFt: 765, z: 1060, speedKt: 128, throttle: 0.74, gear: 0, airborne: true, heading: 93, bank: 0.10, pitch: 0.06, vsFpm: 240 };
   G.tankL = G.tankMax * 0.68; G.fuelL = G.fuelMax * 0.78;
   G.radio = ['[04:12] Tower: fire line at the bend, wind 12 kt.', '[04:20] You: ring in sight, tank two-thirds.'];
   G.time = 12.4; G.sortieTime = 260;
@@ -248,7 +253,7 @@ function setupScene(scene) {
   if (scene === 'fire') {
     G.objIndex = 1;
     G.objectives[0].done = true;
-    G.plane = { ...G.plane, x: -28, yFt: 370, z: 1920, speedKt: 112, heading: 96, bank: -0.14, pitch: -0.10, vsFpm: -420, gear: 1 };
+    G.plane = { ...G.plane, x: 70, yFt: 340, z: 1750, speedKt: 112, heading: 96, bank: -0.14, pitch: -0.10, vsFpm: -420, gear: 0 };
     G.tankL = G.tankMax;
     G.radio = ['[06:03] Tower: smoke closing Coyote — divert or push?', '[06:09] You: pushing. Dropping on the fire line.'];
     G.stripClosed = true;
@@ -337,9 +342,9 @@ function resolveDrop(drop) {
 // ------------------------------------------------------------ landing grades
 function gradeLanding(sinkFpm, centerOffset, speedKt, strip) {
   let points = 100;
-  points -= clamp((Math.abs(sinkFpm) - 160) / 9, 0, 46);
-  points -= clamp(Math.abs(centerOffset) * 1.5, 0, 30);
-  points -= clamp((speedKt - 72) * 0.55, 0, 24);
+  points -= clamp((Math.abs(sinkFpm) - 160) / 11, 0, 46);
+  points -= clamp(Math.abs(centerOffset) * 1.2, 0, 30);
+  points -= clamp((speedKt - 76) * 0.55, 0, 24);
   if (G.stripClosed && strip.destination) points -= 12; // pushing through smoke
   if (G.damage.gear > 0.55) points -= 14;
   const grade = points >= 88 ? 'S' : points >= 72 ? 'A' : points >= 52 ? 'B' : 'C';
@@ -434,6 +439,7 @@ function damageSurface(part, amount, why) {
   const stats = effectiveStats();
   const dealt = amount / stats.armor;
   G.damage[part] = clamp(G.damage[part] + dealt, 0, 1);
+  career.damage = { ...G.damage }; saveCareer(); // damage carries between sorties, even across reloads
   addTrauma(clamp(dealt * 1.6, 0.08, 0.55));
   screenFlash('255,110,50', 0.55);
   radio(`Damage: ${part} — ${why}.`);
@@ -460,7 +466,7 @@ function stepFlight(dt) {
   const authority = stats.handling * (P.airborne ? 1 : 0.25);
   const wingPull = G.damage.wing * 0.16;
   P.bank = lerp(P.bank, clamp(bankInput, -1, 1) * 0.85 * authority + wingPull, 1 - Math.pow(0.02, dt));
-  P.pitch = lerp(P.pitch, clamp(pitchInput, -1, 1) * 0.62 * authority + Math.sin(G.time * 7) * G.damage.tail * 0.05, 1 - Math.pow(0.03, dt));
+  P.pitch = lerp(P.pitch, clamp(pitchInput, -1, 1) * 0.78 * authority + Math.sin(G.time * 7) * G.damage.tail * 0.05, 1 - Math.pow(0.03, dt));
 
   // --- speed: throttle vs drag, climb penalty, flap/gear/scoop drag ---
   const targetSpeed = P.throttle * stats.maxSpeedKt * engineHealth * fuelFlow;
@@ -477,13 +483,15 @@ function stepFlight(dt) {
   // --- vertical: pitch lift, stall, thermals, ground effect ---
   const stallSpeed = P.flaps ? 46 : 54;
   G.stalled = P.airborne && P.speedKt < stallSpeed;
-  let vs = P.pitch * P.speedKt * 15.5;
-  if (P.airborne && P.speedKt < 72) vs -= (72 - P.speedKt) * 26;
+  let vs = P.pitch * P.speedKt * 21;
+  if (P.airborne && P.speedKt < 78) vs -= (78 - P.speedKt) * 30; // slow flight sinks: pitch 0 at 70 kt = -240 fpm, no endless float
   if (G.stalled) { vs -= 1050; P.pitch = lerp(P.pitch, -0.4, dt * 2.2); if (Math.random() < dt * 2) sfx.alarm(); }
   // Thermal columns hug the sunlit (right) wall and the smoke front.
   const thermalZone = clamp((Math.abs(P.x) - 120) / 130, 0, 1) * (P.x > 0 ? 1 : 0.45);
   const thermalLift = G.front.thermalFtMin * thermalZone * (P.airborne ? 1 : 0);
   vs += thermalLift;
+  // Ground-effect flare: the last 55 ft cushion a firm arrival (a full dive still crashes).
+  if (P.airborne && P.yFt < 55 && vs < -320) vs = -320 - (-320 - vs) * 0.35;
   if (thermalLift > 160 && P.airborne) {
     counter('thermalFt', thermalLift / 60 * dt);
     if (Math.random() < dt * 1.6) addFloater('THERMAL LIFT', '#ffe9a8', 26, VIEW_W / 2 + 260, 430);
@@ -548,7 +556,23 @@ function stepFlight(dt) {
 
   // --- river scoop: low, over the teal water, at skim speed ---
   const overRiver = Math.abs(P.x - riverCenterX(P.z)) < 44;
-  const canScoop = P.airborne && overRiver && P.yFt > 4 && P.yFt < 78 && P.speedKt > 60 && P.speedKt < 138 && G.tankL < G.tankMax;
+  // Scoop interlock: gear up and past the home strip, so the takeoff climb
+  // over the river cannot fill (or waste) the tank before the sortie starts.
+  const skimBand = P.airborne && overRiver && P.yFt > 4 && P.yFt < 78 && P.speedKt > 60 && P.speedKt < 138 && P.z > 420;
+  const canScoop = skimBand && P.gear < 0.5 && G.tankL < G.tankMax;
+  G.scoopHintTimer -= dt;
+  const scoopAhead = currentObjective() && currentObjective().kind === 'scoop';
+  if (P.gear >= 0.5 && G.scoopHintTimer <= 0 && (skimBand || (scoopAhead && P.airborne && P.yFt < 170 && P.z > 420))) {
+    G.scoopHintTimer = 6;
+    addFloater('GEAR UP TO SCOOP (G)', '#7df0ff', 30);
+    radio('Scoop arm is blocked by the gear — gear up, then skim.');
+  }
+  // A tank filled before the scoop objective came up still counts on the skim.
+  const scoopObj = currentObjective();
+  if (scoopObj && scoopObj.kind === 'scoop' && skimBand && P.gear < 0.5 && G.tankL >= G.tankMax * 0.92) {
+    counter('scoops');
+    completeObjective(scoopObj, 300, 'TANK FULL');
+  }
   G.scooping = canScoop;
   if (canScoop) {
     G.tankL = Math.min(G.tankMax, G.tankL + stats.scoopRate * dt);
@@ -574,8 +598,9 @@ function stepFlight(dt) {
     P.yFt = 0;
     const strip = G.strips.find(s => Math.abs(P.z - s.z) < 395 && Math.abs(P.x - s.x) < 27);
     const sink = P.vsFpm;
-    if (overRiver && P.speedKt > 62 && sink > -520) {
-      // Pontoon skim: bounce back into the air with spray and a warning.
+    if (!strip && overRiver && P.speedKt > 62 && sink > -520) {
+      // Pontoon skim bounce — only away from a strip: strips near the river
+      // must still accept a gear-down touchdown instead of bouncing forever.
       P.yFt = 14; P.vsFpm = 260;
       spawnParticles(P.x, 8, P.z, '#bdeef8', 46, 15, 3.6, 1.0, 20);
       sfx.splash(); addTrauma(0.22);
@@ -623,7 +648,7 @@ function stepFlight(dt) {
         completeObjective(obj, 300 + centreBonus, centreBonus > 130 ? 'DEAD CENTRE' : 'RING');
       } else if (dz < -60) missObjective(obj);
     } else if (obj.kind === 'deliver' && dz <= 0 && dz > -160) {
-      if (Math.abs(P.x - obj.x) < 62 && P.yFt < 430) {
+      if (Math.abs(P.x - obj.x) < 62 && P.yFt < 480) {
         counter('deliveries');
         spawnParticles(obj.x, 60, obj.z, '#2ee6c8', 44, 12, 3.2, 1.2, 18);
         completeObjective(obj, 340, 'DELIVERED');
@@ -692,6 +717,7 @@ function stepFlight(dt) {
     G.alarmTimer = 4.5; sfx.alarm(); radio('Low fuel. The planner remembers this.');
   }
   setEngineSound(P.throttle * (G.fuelL > 0 ? 1 : 0), P.airborne);
+  setWindSound(P.speedKt, P.airborne);
 }
 
 // Attract-mode cruise behind title/board.
@@ -855,8 +881,8 @@ function aircraftPanel() {
   const hangar = el(`<div class="detail-panel">
     <h3>Turnaround repairs</h3>
     <p>Wing ${Math.round(G.damage.wing * 100)}% · engine ${Math.round(G.damage.engine * 100)}% · tail ${Math.round(G.damage.tail * 100)}% · gear ${Math.round(G.damage.gear * 100)}%</p>
-    <button class="big-btn" data-action="repair" ${repairCost === 0 || career.credits < repairCost ? 'disabled' : ''}>
-      ${repairCost === 0 ? 'AIRFRAME SOUND' : `REPAIR ALL — ${repairCost} cr`}</button>
+    <button class="big-btn" data-action="repair" ${repairCost === 0 ? 'disabled' : ''}>
+      ${repairCost === 0 ? 'AIRFRAME SOUND' : career.credits >= repairCost ? `REPAIR ALL — ${repairCost} cr` : `REPAIR ON CREDIT — ${repairCost} cr`}</button>
   </div>`);
   wrap.appendChild(hangar);
   return wrap;
@@ -937,14 +963,16 @@ function handleAction(action, target) {
     }
   } else if (action === 'repair') {
     const cost = Math.round((G.damage.wing + G.damage.engine + G.damage.tail + G.damage.gear) * 380);
-    if (career.credits >= cost) {
-      career.credits -= cost; G.credits = career.credits;
+    if (cost > 0) { // hangar credit: a broke pilot is never softlocked by damage
+      career.credits = Math.max(0, career.credits - cost); G.credits = career.credits;
       G.damage = { wing: 0, engine: 0, tail: 0, gear: 0 };
+      career.damage = { ...G.damage };
       sfx.buy(); saveCareer(); updateBoard();
     }
   } else if (action === 'reset-career') {
     Object.assign(career, defaultCareer());
     G.credits = career.credits; G.damage = { wing: 0, engine: 0, tail: 0, gear: 0 };
+    career.damage = { ...G.damage };
     saveCareer(); setupAttract(); updateBoard();
   } else if (action === 'resume') { G.mode = 'flight'; showOverlay(null); }
   else if (action === 'restart') startSortie(G.sortieIndex);

@@ -9,6 +9,8 @@ let audioCtx = null;
 let masterGain = null;
 let engineOsc = null;
 let engineGain = null;
+let windGain = null;
+let windFilter = null;
 let muted = false;
 
 export function ensureAudio() {
@@ -29,6 +31,18 @@ export function ensureAudio() {
   engineGain.gain.value = 0;
   engineOsc.connect(filter); filter.connect(engineGain); engineGain.connect(masterGain);
   engineOsc.start();
+  // Wind rush: looped noise through a bandpass, gain/frequency follow airspeed.
+  const len = Math.floor(audioCtx.sampleRate * 2);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  const wind = audioCtx.createBufferSource();
+  wind.buffer = buf; wind.loop = true;
+  windFilter = audioCtx.createBiquadFilter();
+  windFilter.type = 'bandpass'; windFilter.frequency.value = 500; windFilter.Q.value = 0.6;
+  windGain = audioCtx.createGain(); windGain.gain.value = 0;
+  wind.connect(windFilter); windFilter.connect(windGain); windGain.connect(masterGain);
+  wind.start();
 }
 
 export function setEngineSound(throttle, airborne) {
@@ -36,6 +50,14 @@ export function setEngineSound(throttle, airborne) {
   const t = audioCtx.currentTime;
   engineOsc.frequency.setTargetAtTime(48 + throttle * 95, t, 0.08);
   engineGain.gain.setTargetAtTime(airborne ? 0.028 + throttle * 0.05 : throttle * 0.035, t, 0.1);
+}
+
+export function setWindSound(speedKt, airborne) {
+  if (!audioCtx || !windGain) return;
+  const t = audioCtx.currentTime;
+  const frac = Math.max(0, Math.min(1, speedKt / 170));
+  windGain.gain.setTargetAtTime(airborne ? frac * frac * 0.11 : 0, t, 0.15);
+  windFilter.frequency.setTargetAtTime(380 + frac * 900, t, 0.15);
 }
 
 export function toggleMute() {

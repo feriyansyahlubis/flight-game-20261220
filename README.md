@@ -38,7 +38,8 @@ build step. Press **Enter** to fly immediately, or open the campaign board.
 
 - **Sorties & objectives** — 14 contracts down one winding canyon, 57
   objectives of six kinds: gold **rings** (centre bonus), river **scoops**
-  (skim under 78 ft at 60–138 kt over the teal water), fire **drops** with a
+  (gear up, skim under 78 ft at 60–138 kt over the teal water — the scoop
+  arm is interlocked with the gear, so the takeoff climb cannot fill the tank), fire **drops** with a
   ballistic impact predictor, low-pass camp **deliveries**, arch
   **photographs**, and graded **landings** (S/A/B/C on sink rate, centreline
   and speed, with PAPI lights + glidepath readout on final).
@@ -51,12 +52,16 @@ build step. Press **Enter** to fly immediately, or open the campaign board.
   and alarm, crosswind + gust turbulence, wall scrapes, bird strikes,
   pontoon skim bounces, engine-out glide when the tank runs dry.
 - **Per-surface damage** — wing (pulls), engine (fades), tail (wobbles),
-  gear (ruins landing grades); damage carries between sorties until you pay
-  for turnaround repairs in the hangar.
+  gear (ruins landing grades); damage carries between sorties (and across reloads) until you pay
+  for turnaround repairs in the hangar — on credit if you are broke, so a
+  wrecked, penniless career can never softlock.
 - **6 aircraft** (Wren Cub → Condor Crown) differing in speed, water tank,
   fuel, armor, handling and scoop rate; **36 refits** across engine, tank,
   fuel, armor, controls, scoop, drop radius, gear and drag — each with a
   numeric effect applied in `effectiveStats()`.
+- **Fair approaches** — first objectives sit 1.7 km out with altitudes inside
+  the aircraft's climb performance, and every strip gets a 2.55 km final with
+  PAPI lights and a glidepath readout that matches the descent profile.
 - **Honest fuel planner** — route distance, estimated burn, load choice
   (50/75/100%: lighter is nimbler, emptier is stranded) and reserve verdict
   before every launch. The planner does not lie; full throttle drinks.
@@ -93,12 +98,14 @@ an empty tank, or flying out of the canyon with the contract undone.
 
 ## Verification
 
-- Playtest harness: **100/100 PASS**, 0 console/page errors, 62 FPS.
+- Playtest harness: **100/100 PASS**, 0 console/page errors, 60 FPS.
 - Juice check: **97.3/100 PASS**, no zero category.
-- Cover thumbnail score: **78.8/100 PASS** (320 px).
+- Cover thumbnail score: **80.4/100 PASS** (320 px).
 - Fuzz playtest: **PASS** on two seeds (30 s each), no softlock/crash.
-- Functional flight in headless Chrome: takeoff → ring → river scoop →
-  water drop dousing the fire → S-grade landing → crash game-over, 0 errors.
+- Functional flight in headless Chrome, flown on synthetic keyboard input:
+  sortie 1 takeoff → both rings → main-strip landing (fuel used 73 L vs the
+  planner's 70 L estimate); sortie 2 river scoop → water drop dousing the
+  fire → landing, grade A; deliberate dive → crash game-over. 0 errors.
 - `main.ts` run twice: byte-identical output trees.
 
 ## License
