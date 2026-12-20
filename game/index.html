@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REDWALL COURIER — Canyon River Courier &amp; Wildfire Scoop Plane</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" width="1280" height="800" aria-label="REDWALL COURIER flight game canvas"></canvas>
+
+<!-- ============================== TITLE ============================== -->
+<section id="overlay-title" class="overlay">
+  <div class="title-card pop-in">
+    <p class="title-kicker">GOLDEN HOUR · RED-ROCK CANYON · TEAL RIVER</p>
+    <h1>REDWALL<br>COURIER</h1>
+    <p class="title-sub">Fly the mail down the canyon. Scoop the river, douse the wildfire,
+      thread the rings — and land her soft before the smoke closes the strip.</p>
+    <p id="title-stats" class="title-stats"></p>
+    <div class="title-buttons">
+      <button class="big-btn" data-action="quick-launch">▶ FLY NOW (Enter)</button>
+      <button class="big-btn secondary" data-action="start">CAMPAIGN BOARD</button>
+      <button class="big-btn secondary" data-action="help">HOW TO PLAY</button>
+      <button class="big-btn secondary" data-action="mute">🔊 Sound on</button>
+    </div>
+    <p class="controls-line">Controls: <b>Shift/Ctrl</b> throttle · <b>↑↓</b> pitch · <b>←→ / A D</b> bank ·
+      <b>Space</b> drop water · <b>C</b> cockpit/chase camera · <b>G</b> gear · <b>F</b> flaps ·
+      <b>V</b> divert · <b>P</b> pause · <b>H</b> help · <b>M</b> mute · mouse drag steers, wheel = throttle.
+      Press Enter to take off.</p>
+  </div>
+</section>
+
+<!-- ============================== BOARD ============================== -->
+<section id="overlay-board" class="overlay">
+  <div class="board-card pop-in">
+    <header class="board-head">
+      <h2>REDWALL COURIER — Campaign Board</h2>
+      <p id="board-credits" class="board-credits"></p>
+    </header>
+    <nav class="board-tabs">
+      <button class="board-tab" data-action="tab" data-tab="sorties">Sorties &amp; Fuel Planner</button>
+      <button class="board-tab" data-action="tab" data-tab="aircraft">Aircraft &amp; Hangar</button>
+      <button class="board-tab" data-action="tab" data-tab="refits">Refits</button>
+      <button class="board-tab" data-action="tab" data-tab="feats">Feats</button>
+      <button class="board-tab" data-action="tab" data-tab="log">Season Log</button>
+    </nav>
+    <div id="board-body" class="board-body"></div>
+    <footer class="board-foot">
+      <button class="chip-btn" data-action="help">How to play</button>
+      <span class="card-sub">Progress, aircraft, refits and feats persist in your browser (localStorage).</span>
+    </footer>
+  </div>
+</section>
+
+<!-- ============================== PAUSE ============================== -->
+<section id="overlay-pause" class="overlay">
+  <div class="small-card pop-in">
+    <h2>PAUSED</h2>
+    <p>The canyon holds its breath. Score and sortie are safe.</p>
+    <button class="big-btn" data-action="resume">▶ RESUME (P)</button>
+    <button class="big-btn secondary" data-action="restart">RESTART SORTIE (R)</button>
+    <button class="big-btn secondary" data-action="help">HOW TO PLAY</button>
+    <button class="big-btn secondary" data-action="quit-board">CAMPAIGN BOARD</button>
+  </div>
+</section>
+
+<!-- ============================== HELP ============================== -->
+<section id="overlay-help" class="overlay">
+  <div class="help-card pop-in">
+    <h2>HOW TO PLAY — REDWALL COURIER</h2>
+    <div class="help-cols">
+      <div>
+        <h3>Fly</h3>
+        <ul>
+          <li><b>Shift / Ctrl</b> (or W/S, mouse wheel) — throttle</li>
+          <li><b>↑ / ↓</b> — pitch (climb / descend); rotate at 58 kt</li>
+          <li><b>← → or A / D</b> — bank &amp; turn; drag mouse to steer</li>
+          <li><b>C</b> — chase ⇄ cockpit camera · <b>G</b> gear · <b>F</b> flaps</li>
+          <li><b>P / Esc</b> pause · <b>R</b> restart · <b>M</b> mute</li>
+        </ul>
+        <h3>Objectives</h3>
+        <ul>
+          <li><b>Gold ring</b> — fly through its centre</li>
+          <li><b>Teal chevrons</b> — skim the river low (under 78 ft, 60–138 kt) to scoop</li>
+          <li><b>Fire</b> — press <b>Space</b> to drop; the dotted predictor shows impact</li>
+          <li><b>Teal diamond</b> — low pass over the camp to deliver</li>
+          <li><b>Camera frame</b> — close pass by the arch to photograph</li>
+          <li><b>Strip</b> — gear down, gentle sink, on the centreline: grades S/A/B/C</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Weather fronts</h3>
+        <ul>
+          <li><b>Crosswind Wall</b> — 18 kt push; crab on final</li>
+          <li><b>Dust Devil Alley</b> — spinning columns wrench &amp; damage wings</li>
+          <li><b>Thermal Highway</b> — sunlit walls pump lift; ride them free</li>
+          <li><b>Smoke Front</b> — murk, and the strip may close: <b>V</b> to divert to Dry Wash, or push through for glory</li>
+        </ul>
+        <h3>Survive</h3>
+        <ul>
+          <li>Watch <b>fuel</b> — the planner on the board is honest; full throttle drinks</li>
+          <li>Damage is per-surface: wing pulls, engine fades, tail wobbles, gear collapses grades</li>
+          <li>Stall under ~54 kt: nose down, add power</li>
+          <li>Earn credits → buy aircraft &amp; refits → chase all feats</li>
+        </ul>
+      </div>
+    </div>
+    <button class="big-btn" data-action="close-help">BACK</button>
+  </div>
+</section>
+
+<!-- ============================= DEBRIEF ============================= -->
+<section id="overlay-debrief" class="overlay">
+  <div class="small-card pop-in">
+    <h2 id="debrief-title">Sortie Complete</h2>
+    <div class="grade-badge">LANDING GRADE <span id="debrief-grade">A</span></div>
+    <p id="debrief-lines"></p>
+    <canvas id="recorder-graph" width="520" height="130" aria-label="Flight recorder graph"></canvas>
+    <button class="big-btn" id="debrief-next" data-action="next-sortie">▶ NEXT SORTIE (Enter)</button>
+    <button class="big-btn secondary" data-action="restart">FLY IT AGAIN</button>
+    <button class="big-btn secondary" data-action="quit-board">CAMPAIGN BOARD</button>
+  </div>
+</section>
+
+<!-- ============================= GAME OVER ============================= -->
+<section id="overlay-gameover" class="overlay">
+  <div class="small-card pop-in">
+    <h2 class="danger-title">GAME OVER</h2>
+    <p id="gameover-reason">The canyon wins this round.</p>
+    <p class="card-sub">Your career, aircraft and refits are safe on the board. The airframe is another story.</p>
+    <button class="big-btn" data-action="restart">▶ RETRY SORTIE (Enter)</button>
+    <button class="big-btn secondary" data-action="quit-board">CAMPAIGN BOARD</button>
+  </div>
+</section>
+
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
